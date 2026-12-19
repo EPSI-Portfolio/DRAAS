@@ -2,19 +2,19 @@
 Backup endpoints — list backups and receive uploads from the agent.
 """
 
-import os
 import hashlib
-from datetime import datetime
+import os
+from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.database import get_db
-from app.models import Backup, Machine, BackupStatus, User
-from app.schemas import BackupOut
 from app.auth import get_current_user
-from app.storage import upload_file, ensure_bucket_exists
+from app.database import get_db
+from app.models import Backup, BackupStatus, Machine, User
+from app.schemas import BackupOut
+from app.storage import upload_file
 
 router = APIRouter(prefix="/api/backups", tags=["backups"])
 
@@ -61,7 +61,8 @@ async def upload_backup(
 
     # Save the uploaded file to a temp location
     os.makedirs(TEMP_DIR, exist_ok=True)
-    temp_path = os.path.join(TEMP_DIR, file.filename)
+    safe_name = os.path.basename(file.filename)
+    temp_path = os.path.join(TEMP_DIR, safe_name)
 
     sha256 = hashlib.sha256()
     file_size = 0
@@ -72,11 +73,11 @@ async def upload_backup(
             file_size += len(chunk)
 
     checksum = sha256.hexdigest()
-    storage_path = f"{machine_id}/{file.filename}"
+    storage_path = f"{machine_id}/{safe_name}"
 
     # Upload to MinIO
     try:
-        upload_file(temp_path, storage_path)
+        await upload_file(temp_path, storage_path)
     except Exception as e:
         os.remove(temp_path)
         raise HTTPException(status_code=500, detail=f"Storage error: {e}")
@@ -86,12 +87,12 @@ async def upload_backup(
 
     # Save metadata in PostgreSQL
     backup = Backup(
-        file_name=file.filename,
+        file_name=safe_name,
         file_size=file_size,
         storage_path=storage_path,
         checksum=checksum,
         status=BackupStatus.completed,
-        completed_at=datetime.utcnow(),
+        completed_at=datetime.now(UTC),
         machine_id=machine_id,
     )
     db.add(backup)

@@ -9,26 +9,26 @@ backups     — one row per backup file stored in MinIO
 restore_jobs — requests to restore a backup to a machine
 """
 
-import uuid
-from datetime import datetime
-
-from sqlalchemy import String, Boolean, Integer, BigInteger, ForeignKey, DateTime, Text, Enum as SAEnum
-from sqlalchemy.orm import Mapped, mapped_column, relationship
 import enum
+import uuid
+from datetime import UTC, datetime
+
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, String, Text
+from sqlalchemy import Enum as SAEnum
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
 
-
 # ---------- Enums ----------
 
-class BackupStatus(str, enum.Enum):
+class BackupStatus(enum.StrEnum):
     pending = "pending"
     uploading = "uploading"
     completed = "completed"
     failed = "failed"
 
 
-class RestoreStatus(str, enum.Enum):
+class RestoreStatus(enum.StrEnum):
     pending = "pending"
     downloading = "downloading"
     restoring = "restoring"
@@ -52,7 +52,7 @@ class User(Base):
     hashed_password: Mapped[str] = mapped_column(String(255), nullable=False)
     full_name: Mapped[str] = mapped_column(String(255), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(UTC))
 
     machines: Mapped[list["Machine"]] = relationship(back_populates="owner")
 
@@ -68,12 +68,12 @@ class Machine(Base):
     agent_version: Mapped[str] = mapped_column(String(50), nullable=True)
     last_seen: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(UTC))
 
     owner_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"), nullable=False)
     owner: Mapped["User"] = relationship(back_populates="machines")
 
-    backups: Mapped[list["Backup"]] = relationship(back_populates="machine")
+    backups: Mapped[list["Backup"]] = relationship(back_populates="machine", cascade="all, delete-orphan")
 
 
 class Backup(Base):
@@ -88,7 +88,7 @@ class Backup(Base):
         SAEnum(BackupStatus, name="backup_status"), default=BackupStatus.pending
     )
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
-    started_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    started_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(UTC))
     completed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     machine_id: Mapped[str] = mapped_column(String(36), ForeignKey("machines.id"), nullable=False)
@@ -105,7 +105,7 @@ class RestoreJob(Base):
         SAEnum(RestoreStatus, name="restore_status"), default=RestoreStatus.pending
     )
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
-    requested_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    requested_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(UTC))
     completed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     backup_id: Mapped[str] = mapped_column(String(36), ForeignKey("backups.id"), nullable=False)

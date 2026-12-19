@@ -28,27 +28,16 @@ jobs:
           --health-timeout=5s
           --health-retries=5
 
-      redis:
-        image: redis:7-alpine
-        ports:
-          - 6379:6379
-
-      minio:
-        image: minio/minio:latest
-        ports:
-          - 9000:9000
-        env:
-          MINIO_ROOT_USER: minioadmin
-          MINIO_ROOT_PASSWORD: minioadmin
-        options: >-
-          --health-cmd="curl -f http://localhost:9000/minio/health/live || exit 1"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=5
-
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+
+      - name: Start MinIO
+        run: |
+          docker run -d --name minio --user root -p 9000:9000 \
+            -e MINIO_ROOT_USER=minioadmin \
+            -e MINIO_ROOT_PASSWORD=minioadmin \
+            cgr.dev/chainguard/minio:latest server /data
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -70,7 +59,6 @@ jobs:
         working-directory: draas-backend
         env:
           DATABASE_URL: postgresql+asyncpg://draas:draas@localhost:5434/draas
-          REDIS_URL: redis://localhost:6379/0
           MINIO_ENDPOINT: localhost:9000
           MINIO_ACCESS_KEY: minioadmin
           MINIO_SECRET_KEY: minioadmin
@@ -79,7 +67,10 @@ jobs:
           SECRET_KEY: ci-test-secret
         run: |
           uvicorn app.main:app --host 0.0.0.0 --port 8000 &
-          sleep 5
+          for i in $(seq 1 15); do
+            curl -sf http://localhost:8000/health && break
+            sleep 2
+          done
           curl -f http://localhost:8000/health
           echo ""
           echo "Health check passed"

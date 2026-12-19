@@ -1,6 +1,6 @@
 # DRAAS Backend
 
-Backend API for the DRAAS (Disaster Recovery as a Service) platform. Built with FastAPI, PostgreSQL, MinIO, and Redis.
+Backend API for the DRAAS (Disaster Recovery as a Service) platform. Built with FastAPI, PostgreSQL, and MinIO.
 
 ## Architecture
 
@@ -17,8 +17,6 @@ PostgreSQL (metadata)
 - **FastAPI** orchestrates requests — it does not store files itself
 - **PostgreSQL** stores metadata: users, machines, backups, restore jobs
 - **MinIO** stores the actual backup files (S3-compatible)
-- **Redis** handles caching and async job queues
-
 ## Tech Stack
 
 - Python 3.12
@@ -26,7 +24,6 @@ PostgreSQL (metadata)
 - SQLAlchemy (async) + asyncpg
 - MinIO (S3-compatible object storage)
 - PostgreSQL 16
-- Redis 7
 - Docker Compose (local development)
 
 ## Project Structure
@@ -46,7 +43,7 @@ draas-backend/
 │       ├── machines.py  # CRUD /api/machines
 │       ├── backups.py   # GET /api/backups, POST /api/backups/upload
 │       └── restore.py   # GET /api/restore, POST /api/restore
-├── docker-compose.yml   # PostgreSQL, MinIO, Redis (local dev only)
+├── Dockerfile           # Container image for the backend
 ├── requirements.txt
 ├── .env.example
 └── .gitignore
@@ -61,11 +58,13 @@ draas-backend/
 
 ### 1. Start local services
 
+From the **project root** (not this folder):
+
 ```bash
 docker compose up -d
 ```
 
-This starts PostgreSQL (port 5434), MinIO (ports 9000/9001), and Redis (port 6379).
+This starts PostgreSQL (port 5434) and MinIO (ports 9000/9001).
 
 ### 2. Configure environment
 
@@ -121,7 +120,7 @@ Interactive API documentation with a test interface is available at `http://loca
 
 A GitHub Actions pipeline (`.github/workflows/ci.yml`) runs on every push to `develop` and on pull requests. It:
 
-1. Spins up PostgreSQL, MinIO, and Redis
+1. Spins up PostgreSQL and MinIO
 2. Installs dependencies
 3. Runs Ruff (linter) on the code
 4. Starts the API and checks the health endpoint
@@ -135,7 +134,7 @@ A GitHub Actions pipeline (`.github/workflows/ci.yml`) runs on every push to `de
 | `SECRET_KEY` | JWT signing key | change-me-in-production |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | Token expiry | 60 |
 | `DATABASE_URL` | PostgreSQL connection string | postgresql+asyncpg://draas:draas@localhost:5434/draas |
-| `REDIS_URL` | Redis connection string | redis://localhost:6379/0 |
+| `CORS_ORIGINS` | Allowed CORS origins (comma-separated) | http://localhost:5173 |
 | `MINIO_ENDPOINT` | MinIO host and port | localhost:9000 |
 | `MINIO_ACCESS_KEY` | MinIO access key | minioadmin |
 | `MINIO_SECRET_KEY` | MinIO secret key | minioadmin |

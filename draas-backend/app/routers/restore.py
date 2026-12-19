@@ -6,10 +6,10 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.database import get_db
-from app.models import RestoreJob, Backup, Machine, User
-from app.schemas import RestoreRequest, RestoreOut
 from app.auth import get_current_user
+from app.database import get_db
+from app.models import Backup, Machine, RestoreJob, User
+from app.schemas import RestoreOut, RestoreRequest
 
 router = APIRouter(prefix="/api/restore", tags=["restore"])
 

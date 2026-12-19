@@ -3,8 +3,8 @@ Pydantic schemas — what the API sends and receives (separate from DB models).
 """
 
 from datetime import datetime
-from pydantic import BaseModel, EmailStr
 
+from pydantic import BaseModel, ConfigDict, EmailStr
 
 # ---------- Auth ----------
 
@@ -15,14 +15,13 @@ class UserCreate(BaseModel):
 
 
 class UserOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: str
     email: str
     full_name: str | None
     is_active: bool
     created_at: datetime
-
-    class Config:
-        from_attributes = True
 
 
 class Token(BaseModel):
@@ -45,6 +44,8 @@ class MachineCreate(BaseModel):
 
 
 class MachineOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: str
     name: str
     hostname: str | None
@@ -55,13 +56,12 @@ class MachineOut(BaseModel):
     is_active: bool
     created_at: datetime
 
-    class Config:
-        from_attributes = True
-
 
 # ---------- Backups ----------
 
 class BackupOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: str
     file_name: str
     file_size: int
@@ -72,9 +72,6 @@ class BackupOut(BaseModel):
     completed_at: datetime | None
     machine_id: str
 
-    class Config:
-        from_attributes = True
-
 
 # ---------- Restore ----------
 
@@ -84,6 +81,8 @@ class RestoreRequest(BaseModel):
 
 
 class RestoreOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: str
     status: str
     error_message: str | None
@@ -91,6 +90,3 @@ class RestoreOut(BaseModel):
     completed_at: datetime | None
     backup_id: str
     target_machine_id: str
-
-    class Config:
-        from_attributes = True
