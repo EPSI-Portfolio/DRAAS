@@ -3,9 +3,10 @@ SQLAlchemy models — the database tables.
 
 Tables
 ------
-users       — people who log in to the dashboard
-machines    — client machines that have the backup agent installed
-backups     — one row per backup file stored in MinIO
+users        — people who log in to the dashboard
+machines     — client machines that have the backup agent installed
+api_keys     — long-lived tokens that agents use to authenticate
+backups      — one row per backup file stored in MinIO
 restore_jobs — requests to restore a backup to a machine
 """
 
@@ -74,6 +75,22 @@ class Machine(Base):
     owner: Mapped["User"] = relationship(back_populates="machines")
 
     backups: Mapped[list["Backup"]] = relationship(back_populates="machine", cascade="all, delete-orphan")
+    api_keys: Mapped[list["ApiKey"]] = relationship(back_populates="machine", cascade="all, delete-orphan")
+
+
+class ApiKey(Base):
+    __tablename__ = "api_keys"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    label: Mapped[str] = mapped_column(String(255), nullable=False)
+    key_hash: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    key_prefix: Mapped[str] = mapped_column(String(8), nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(UTC))
+
+    machine_id: Mapped[str] = mapped_column(String(36), ForeignKey("machines.id"), nullable=False)
+    machine: Mapped["Machine"] = relationship(back_populates="api_keys")
 
 
 class Backup(Base):

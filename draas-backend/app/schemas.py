@@ -57,6 +57,28 @@ class MachineOut(BaseModel):
     created_at: datetime
 
 
+# ---------- API Keys ----------
+
+class ApiKeyCreate(BaseModel):
+    label: str
+
+
+class ApiKeyOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    label: str
+    key_prefix: str
+    is_active: bool
+    last_used_at: datetime | None
+    created_at: datetime
+    machine_id: str
+
+
+class ApiKeyCreated(ApiKeyOut):
+    raw_key: str
+
+
 # ---------- Backups ----------
 
 class BackupOut(BaseModel):

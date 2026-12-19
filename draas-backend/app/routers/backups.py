@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, s
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth import get_current_user
+from app.auth import get_current_machine, get_current_user
 from app.database import get_db
 from app.models import Backup, BackupStatus, Machine, User
 from app.schemas import BackupOut
@@ -94,6 +94,52 @@ async def upload_backup(
         status=BackupStatus.completed,
         completed_at=datetime.now(UTC),
         machine_id=machine_id,
+    )
+    db.add(backup)
+    await db.commit()
+    await db.refresh(backup)
+    return backup
+
+
+@router.post("/agent/upload", response_model=BackupOut, status_code=status.HTTP_201_CREATED)
+async def agent_upload_backup(
+    file: UploadFile = File(...),
+    machine: Machine = Depends(get_current_machine),
+    db: AsyncSession = Depends(get_db),
+):
+    """Receive a backup file from an agent authenticated via API key."""
+    os.makedirs(TEMP_DIR, exist_ok=True)
+    safe_name = os.path.basename(file.filename)
+    temp_path = os.path.join(TEMP_DIR, safe_name)
+
+    sha256 = hashlib.sha256()
+    file_size = 0
+    with open(temp_path, "wb") as f:
+        while chunk := await file.read(8192):
+            f.write(chunk)
+            sha256.update(chunk)
+            file_size += len(chunk)
+
+    checksum = sha256.hexdigest()
+    storage_path = f"{machine.id}/{safe_name}"
+
+    try:
+        await upload_file(temp_path, storage_path)
+    except Exception as e:
+        os.remove(temp_path)
+        raise HTTPException(status_code=500, detail=f"Storage error: {e}")
+    finally:
+        if os.path.exists(temp_path):
+            os.remove(temp_path)
+
+    backup = Backup(
+        file_name=safe_name,
+        file_size=file_size,
+        storage_path=storage_path,
+        checksum=checksum,
+        status=BackupStatus.completed,
+        completed_at=datetime.now(UTC),
+        machine_id=machine.id,
     )
     db.add(backup)
     await db.commit()
