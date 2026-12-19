@@ -6,9 +6,10 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.audit import log_action
 from app.auth import get_current_user
 from app.database import get_db
-from app.models import Alert, User
+from app.models import Alert, AuditAction, User
 from app.schemas import AlertOut
 
 router = APIRouter(prefix="/api/alerts", tags=["alerts"])
@@ -45,6 +46,10 @@ async def mark_alert_read(
         raise HTTPException(status_code=404, detail="Alert not found")
 
     alert.is_read = True
+    await log_action(
+        db, user_id=user.id, action=AuditAction.alert_read,
+        resource_type="alert", resource_id=alert_id,
+    )
     await db.commit()
     await db.refresh(alert)
     return alert
@@ -74,5 +79,9 @@ async def delete_alert(
     if not alert:
         raise HTTPException(status_code=404, detail="Alert not found")
 
+    await log_action(
+        db, user_id=user.id, action=AuditAction.alert_deleted,
+        resource_type="alert", resource_id=alert_id,
+    )
     await db.delete(alert)
     await db.commit()

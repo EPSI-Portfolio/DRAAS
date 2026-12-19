@@ -9,6 +9,7 @@ api_keys     — long-lived tokens that agents use to authenticate
 backups      — one row per backup file stored in MinIO
 restore_jobs — requests to restore a backup to a machine
 alerts       — notifications about failures, warnings, and system events
+audit_logs   — GDPR-compliant action log (who did what and when)
 """
 
 import enum
@@ -49,6 +50,20 @@ class AlertSeverity(enum.StrEnum):
     info = "info"
     warning = "warning"
     critical = "critical"
+
+
+class AuditAction(enum.StrEnum):
+    user_register = "user_register"
+    user_login = "user_login"
+    machine_created = "machine_created"
+    machine_deleted = "machine_deleted"
+    api_key_created = "api_key_created"
+    api_key_revoked = "api_key_revoked"
+    backup_uploaded = "backup_uploaded"
+    backup_agent_uploaded = "backup_agent_uploaded"
+    restore_requested = "restore_requested"
+    alert_read = "alert_read"
+    alert_deleted = "alert_deleted"
 
 
 # ---------- Helpers ----------
@@ -162,6 +177,23 @@ class Alert(Base):
 
     machine_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("machines.id"), nullable=True)
     machine: Mapped["Machine | None"] = relationship()
+
+    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"), nullable=False)
+    user: Mapped["User"] = relationship()
+
+
+class AuditLog(Base):
+    __tablename__ = "audit_logs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    action: Mapped[AuditAction] = mapped_column(
+        SAEnum(AuditAction, name="audit_action"), nullable=False
+    )
+    resource_type: Mapped[str] = mapped_column(String(50), nullable=False)
+    resource_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    detail: Mapped[str | None] = mapped_column(Text, nullable=True)
+    ip_address: Mapped[str | None] = mapped_column(String(45), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(UTC), index=True)
 
     user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"), nullable=False)
     user: Mapped["User"] = relationship()

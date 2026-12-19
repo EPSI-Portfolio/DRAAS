@@ -10,9 +10,10 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, s
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.audit import log_action
 from app.auth import get_current_machine, get_current_user
 from app.database import get_db
-from app.models import Backup, BackupStatus, Machine, User
+from app.models import AuditAction, Backup, BackupStatus, Machine, User
 from app.schemas import BackupOut
 from app.storage import upload_file
 
@@ -96,6 +97,11 @@ async def upload_backup(
         machine_id=machine_id,
     )
     db.add(backup)
+    await log_action(
+        db, user_id=user.id, action=AuditAction.backup_uploaded,
+        resource_type="backup", resource_id=backup.id,
+        detail=f"Backup '{safe_name}' uploaded for machine {machine_id}",
+    )
     await db.commit()
     await db.refresh(backup)
     return backup
@@ -142,6 +148,11 @@ async def agent_upload_backup(
         machine_id=machine.id,
     )
     db.add(backup)
+    await log_action(
+        db, user_id=machine.owner_id, action=AuditAction.backup_agent_uploaded,
+        resource_type="backup", resource_id=backup.id,
+        detail=f"Agent backup '{safe_name}' uploaded for machine {machine.id}",
+    )
     await db.commit()
     await db.refresh(backup)
     return backup

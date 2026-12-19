@@ -34,17 +34,19 @@ draas-backend/
 │   ├── main.py          # FastAPI entry point, CORS, router registration
 │   ├── config.py        # Settings loaded from .env
 │   ├── database.py      # Async SQLAlchemy engine and session
-│   ├── models.py        # Database tables (users, machines, api_keys, backups, restore_jobs, alerts)
+│   ├── models.py        # Database tables (users, machines, api_keys, backups, restore_jobs, alerts, audit_logs)
 │   ├── schemas.py       # Pydantic request/response schemas
 │   ├── auth.py          # Password hashing (bcrypt), JWT tokens, and API key auth
 │   ├── storage.py       # MinIO client (upload, download, delete)
+│   ├── audit.py         # Audit logging helper
 │   └── routers/
 │       ├── auth.py      # POST /api/auth/register, POST /api/auth/login
 │       ├── machines.py  # CRUD /api/machines + API key management
 │       ├── backups.py   # GET /api/backups, POST /api/backups/upload
 │       ├── restore.py   # GET /api/restore, POST /api/restore
 │       ├── alerts.py    # GET /api/alerts, PATCH read, DELETE
-│       └── reports.py   # GET /api/reports/dashboard
+│       ├── reports.py   # GET /api/reports/dashboard
+│       └── audit.py     # GET /api/audit (GDPR action log)
 ├── Dockerfile           # Container image for the backend
 ├── requirements.txt
 ├── .env.example
@@ -116,6 +118,7 @@ The API is available at `http://localhost:8000`.
 | POST | `/api/alerts/read-all` | Mark all alerts as read | JWT |
 | DELETE | `/api/alerts/{id}` | Delete an alert | JWT |
 | GET | `/api/reports/dashboard` | Dashboard stats (machines, backups, storage) | JWT |
+| GET | `/api/audit/` | Query audit log (filterable by action, resource) | JWT |
 
 ### Authentication
 

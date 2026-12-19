@@ -6,9 +6,10 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.audit import log_action
 from app.auth import get_current_user
 from app.database import get_db
-from app.models import Backup, Machine, RestoreJob, User
+from app.models import AuditAction, Backup, Machine, RestoreJob, User
 from app.schemas import RestoreOut, RestoreRequest
 
 router = APIRouter(prefix="/api/restore", tags=["restore"])
@@ -61,6 +62,11 @@ async def request_restore(
         target_machine_id=body.target_machine_id,
     )
     db.add(job)
+    await log_action(
+        db, user_id=user.id, action=AuditAction.restore_requested,
+        resource_type="restore_job", resource_id=job.id,
+        detail=f"Restore requested: backup {body.backup_id} to machine {body.target_machine_id}",
+    )
     await db.commit()
     await db.refresh(job)
     return job

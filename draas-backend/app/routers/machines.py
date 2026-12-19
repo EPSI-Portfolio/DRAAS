@@ -6,9 +6,10 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.audit import log_action
 from app.auth import generate_api_key, get_current_user, hash_api_key
 from app.database import get_db
-from app.models import ApiKey, Machine, User
+from app.models import ApiKey, AuditAction, Machine, User
 from app.schemas import ApiKeyCreate, ApiKeyCreated, ApiKeyOut, MachineCreate, MachineOut
 
 router = APIRouter(prefix="/api/machines", tags=["machines"])
@@ -33,6 +34,11 @@ async def create_machine(
 ):
     machine = Machine(**body.model_dump(), owner_id=user.id)
     db.add(machine)
+    await log_action(
+        db, user_id=user.id, action=AuditAction.machine_created,
+        resource_type="machine", resource_id=machine.id,
+        detail=f"Machine '{body.name}' created",
+    )
     await db.commit()
     await db.refresh(machine)
     return machine
@@ -65,6 +71,11 @@ async def delete_machine(
     machine = result.scalar_one_or_none()
     if not machine:
         raise HTTPException(status_code=404, detail="Machine not found")
+    await log_action(
+        db, user_id=user.id, action=AuditAction.machine_deleted,
+        resource_type="machine", resource_id=machine_id,
+        detail=f"Machine '{machine.name}' deleted",
+    )
     await db.delete(machine)
     await db.commit()
 
@@ -93,6 +104,11 @@ async def create_api_key(
         machine_id=machine_id,
     )
     db.add(api_key)
+    await log_action(
+        db, user_id=user.id, action=AuditAction.api_key_created,
+        resource_type="api_key", resource_id=api_key.id,
+        detail=f"API key '{body.label}' created for machine {machine_id}",
+    )
     await db.commit()
     await db.refresh(api_key)
 
@@ -147,4 +163,9 @@ async def revoke_api_key(
         raise HTTPException(status_code=404, detail="API key not found")
 
     api_key.is_active = False
+    await log_action(
+        db, user_id=user.id, action=AuditAction.api_key_revoked,
+        resource_type="api_key", resource_id=key_id,
+        detail=f"API key '{api_key.label}' revoked for machine {machine_id}",
+    )
     await db.commit()
