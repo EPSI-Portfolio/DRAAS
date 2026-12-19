@@ -112,3 +112,31 @@ class RestoreOut(BaseModel):
     completed_at: datetime | None
     backup_id: str
     target_machine_id: str
+
+
+# ---------- Alerts ----------
+
+class AlertOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    alert_type: str
+    severity: str
+    message: str
+    is_read: bool
+    created_at: datetime
+    machine_id: str | None
+
+
+# ---------- Reports ----------
+
+class DashboardReport(BaseModel):
+    total_machines: int
+    active_machines: int
+    total_backups: int
+    successful_backups: int
+    failed_backups: int
+    total_storage_bytes: int
+    total_restore_jobs: int
+    pending_restore_jobs: int
+    unread_alerts: int

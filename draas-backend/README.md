@@ -34,7 +34,7 @@ draas-backend/
 │   ├── main.py          # FastAPI entry point, CORS, router registration
 │   ├── config.py        # Settings loaded from .env
 │   ├── database.py      # Async SQLAlchemy engine and session
-│   ├── models.py        # Database tables (users, machines, api_keys, backups, restore_jobs)
+│   ├── models.py        # Database tables (users, machines, api_keys, backups, restore_jobs, alerts)
 │   ├── schemas.py       # Pydantic request/response schemas
 │   ├── auth.py          # Password hashing (bcrypt), JWT tokens, and API key auth
 │   ├── storage.py       # MinIO client (upload, download, delete)
@@ -42,7 +42,9 @@ draas-backend/
 │       ├── auth.py      # POST /api/auth/register, POST /api/auth/login
 │       ├── machines.py  # CRUD /api/machines + API key management
 │       ├── backups.py   # GET /api/backups, POST /api/backups/upload
-│       └── restore.py   # GET /api/restore, POST /api/restore
+│       ├── restore.py   # GET /api/restore, POST /api/restore
+│       ├── alerts.py    # GET /api/alerts, PATCH read, DELETE
+│       └── reports.py   # GET /api/reports/dashboard
 ├── Dockerfile           # Container image for the backend
 ├── requirements.txt
 ├── .env.example
@@ -109,6 +111,11 @@ The API is available at `http://localhost:8000`.
 | GET | `/api/restore/` | List restore jobs | Yes |
 | POST | `/api/restore/` | Request a restore | Yes |
 | GET | `/api/restore/{id}` | Get restore job status | Yes |
+| GET | `/api/alerts/` | List alerts (filterable by read/severity) | JWT |
+| PATCH | `/api/alerts/{id}/read` | Mark an alert as read | JWT |
+| POST | `/api/alerts/read-all` | Mark all alerts as read | JWT |
+| DELETE | `/api/alerts/{id}` | Delete an alert | JWT |
+| GET | `/api/reports/dashboard` | Dashboard stats (machines, backups, storage) | JWT |
 
 ### Authentication
 

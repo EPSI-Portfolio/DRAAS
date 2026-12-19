@@ -8,6 +8,7 @@ machines     — client machines that have the backup agent installed
 api_keys     — long-lived tokens that agents use to authenticate
 backups      — one row per backup file stored in MinIO
 restore_jobs — requests to restore a backup to a machine
+alerts       — notifications about failures, warnings, and system events
 """
 
 import enum
@@ -35,6 +36,19 @@ class RestoreStatus(enum.StrEnum):
     restoring = "restoring"
     completed = "completed"
     failed = "failed"
+
+
+class AlertType(enum.StrEnum):
+    backup_failed = "backup_failed"
+    restore_failed = "restore_failed"
+    machine_offline = "machine_offline"
+    storage_warning = "storage_warning"
+
+
+class AlertSeverity(enum.StrEnum):
+    info = "info"
+    warning = "warning"
+    critical = "critical"
 
 
 # ---------- Helpers ----------
@@ -130,3 +144,24 @@ class RestoreJob(Base):
 
     target_machine_id: Mapped[str] = mapped_column(String(36), ForeignKey("machines.id"), nullable=False)
     target_machine: Mapped["Machine"] = relationship()
+
+
+class Alert(Base):
+    __tablename__ = "alerts"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    alert_type: Mapped[AlertType] = mapped_column(
+        SAEnum(AlertType, name="alert_type"), nullable=False
+    )
+    severity: Mapped[AlertSeverity] = mapped_column(
+        SAEnum(AlertSeverity, name="alert_severity"), default=AlertSeverity.info
+    )
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    is_read: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(UTC))
+
+    machine_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("machines.id"), nullable=True)
+    machine: Mapped["Machine | None"] = relationship()
+
+    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"), nullable=False)
+    user: Mapped["User"] = relationship()
