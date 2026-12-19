@@ -1,0 +1,85 @@
+# CI Pipeline — runs on every push to develop and on pull requests
+# This checks that the code is clean and the app starts correctly.
+
+name: Backend CI
+
+on:
+  push:
+    branches: [develop]
+  pull_request:
+    branches: [develop]
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: draas
+          POSTGRES_PASSWORD: draas
+          POSTGRES_DB: draas
+        ports:
+          - 5434:5432
+        options: >-
+          --health-cmd="pg_isready -U draas"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+
+      minio:
+        image: minio/minio:latest
+        ports:
+          - 9000:9000
+        env:
+          MINIO_ROOT_USER: minioadmin
+          MINIO_ROOT_PASSWORD: minioadmin
+        options: >-
+          --health-cmd="curl -f http://localhost:9000/minio/health/live || exit 1"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        working-directory: draas-backend
+        run: |
+          pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install ruff httpx pytest pytest-asyncio
+
+      - name: Lint with Ruff
+        working-directory: draas-backend
+        run: ruff check app/
+
+      - name: Start API and check health
+        working-directory: draas-backend
+        env:
+          DATABASE_URL: postgresql+asyncpg://draas:draas@localhost:5434/draas
+          REDIS_URL: redis://localhost:6379/0
+          MINIO_ENDPOINT: localhost:9000
+          MINIO_ACCESS_KEY: minioadmin
+          MINIO_SECRET_KEY: minioadmin
+          MINIO_BUCKET: backups
+          MINIO_SECURE: "false"
+          SECRET_KEY: ci-test-secret
+        run: |
+          uvicorn app.main:app --host 0.0.0.0 --port 8000 &
+          sleep 5
+          curl -f http://localhost:8000/health
+          echo ""
+          echo "Health check passed"
