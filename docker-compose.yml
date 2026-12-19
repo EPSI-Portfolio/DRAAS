@@ -1,0 +1,51 @@
+# Docker Compose — LOCAL DEVELOPMENT ONLY
+# Starts the backend, PostgreSQL, and MinIO for testing.
+
+services:
+  backend:
+    build: ./draas-backend
+    ports:
+      - "8000:8000"
+    env_file:
+      - ./draas-backend/.env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://draas:draas@postgres:5432/draas
+      MINIO_ENDPOINT: minio:9000
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_started
+
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: draas
+      POSTGRES_PASSWORD: draas
+      POSTGRES_DB: draas
+    ports:
+      - "5434:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U draas"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    user: root
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - miniodata:/data
+
+volumes:
+  pgdata:
+  miniodata:
