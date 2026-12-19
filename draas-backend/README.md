@@ -34,15 +34,19 @@ draas-backend/
 │   ├── main.py          # FastAPI entry point, CORS, router registration
 │   ├── config.py        # Settings loaded from .env
 │   ├── database.py      # Async SQLAlchemy engine and session
-│   ├── models.py        # Database tables (users, machines, backups, restore_jobs)
+│   ├── models.py        # Database tables (users, machines, api_keys, backups, restore_jobs, alerts, audit_logs)
 │   ├── schemas.py       # Pydantic request/response schemas
-│   ├── auth.py          # Password hashing (bcrypt) and JWT tokens
+│   ├── auth.py          # Password hashing (bcrypt), JWT tokens, and API key auth
 │   ├── storage.py       # MinIO client (upload, download, delete)
+│   ├── audit.py         # Audit logging helper
 │   └── routers/
 │       ├── auth.py      # POST /api/auth/register, POST /api/auth/login
-│       ├── machines.py  # CRUD /api/machines
+│       ├── machines.py  # CRUD /api/machines + API key management
 │       ├── backups.py   # GET /api/backups, POST /api/backups/upload
-│       └── restore.py   # GET /api/restore, POST /api/restore
+│       ├── restore.py   # GET /api/restore, POST /api/restore
+│       ├── alerts.py    # GET /api/alerts, PATCH read, DELETE
+│       ├── reports.py   # GET /api/reports/dashboard
+│       └── audit.py     # GET /api/audit (GDPR action log)
 ├── Dockerfile           # Container image for the backend
 ├── requirements.txt
 ├── .env.example
@@ -98,21 +102,41 @@ The API is available at `http://localhost:8000`.
 | GET | `/api/machines/` | List all machines | Yes |
 | POST | `/api/machines/` | Register a new machine | Yes |
 | GET | `/api/machines/{id}` | Get machine details | Yes |
-| DELETE | `/api/machines/{id}` | Remove a machine | Yes |
-| GET | `/api/backups/` | List all backups | Yes |
-| POST | `/api/backups/upload` | Upload a backup file | Yes |
-| GET | `/api/backups/{id}` | Get backup details | Yes |
+| DELETE | `/api/machines/{id}` | Remove a machine | JWT |
+| POST | `/api/machines/{id}/api-keys` | Create an API key for a machine | JWT |
+| GET | `/api/machines/{id}/api-keys` | List API keys for a machine | JWT |
+| DELETE | `/api/machines/{id}/api-keys/{key_id}` | Revoke an API key | JWT |
+| GET | `/api/backups/` | List all backups | JWT |
+| POST | `/api/backups/upload` | Upload a backup file (dashboard) | JWT |
+| POST | `/api/backups/agent/upload` | Upload a backup file (agent) | API Key |
+| GET | `/api/backups/{id}` | Get backup details | JWT |
 | GET | `/api/restore/` | List restore jobs | Yes |
 | POST | `/api/restore/` | Request a restore | Yes |
 | GET | `/api/restore/{id}` | Get restore job status | Yes |
+| GET | `/api/alerts/` | List alerts (filterable by read/severity) | JWT |
+| PATCH | `/api/alerts/{id}/read` | Mark an alert as read | JWT |
+| POST | `/api/alerts/read-all` | Mark all alerts as read | JWT |
+| DELETE | `/api/alerts/{id}` | Delete an alert | JWT |
+| GET | `/api/reports/dashboard` | Dashboard stats (machines, backups, storage) | JWT |
+| GET | `/api/audit/` | Query audit log (filterable by action, resource) | JWT |
 
 ### Authentication
 
-The API uses JWT tokens. After logging in, include the token in the `Authorization` header:
+The API supports two authentication methods:
+
+**JWT tokens** (for the dashboard/users): log in via `/api/auth/login`, then include the token in the `Authorization` header:
 
 ```
 Authorization: Bearer <your_token>
 ```
+
+**API keys** (for backup agents): create a key via `POST /api/machines/{id}/api-keys`, then include it in the `X-Api-Key` header:
+
+```
+X-Api-Key: draas_<your_key>
+```
+
+The raw API key is returned only once at creation — store it securely.
 
 Interactive API documentation with a test interface is available at `http://localhost:8000/docs`.
 

@@ -57,6 +57,28 @@ class MachineOut(BaseModel):
     created_at: datetime
 
 
+# ---------- API Keys ----------
+
+class ApiKeyCreate(BaseModel):
+    label: str
+
+
+class ApiKeyOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    label: str
+    key_prefix: str
+    is_active: bool
+    last_used_at: datetime | None
+    created_at: datetime
+    machine_id: str
+
+
+class ApiKeyCreated(ApiKeyOut):
+    raw_key: str
+
+
 # ---------- Backups ----------
 
 class BackupOut(BaseModel):
@@ -90,3 +112,46 @@ class RestoreOut(BaseModel):
     completed_at: datetime | None
     backup_id: str
     target_machine_id: str
+
+
+# ---------- Alerts ----------
+
+class AlertOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    alert_type: str
+    severity: str
+    message: str
+    is_read: bool
+    created_at: datetime
+    machine_id: str | None
+
+
+# ---------- Reports ----------
+
+class DashboardReport(BaseModel):
+    total_machines: int
+    active_machines: int
+    total_backups: int
+    successful_backups: int
+    failed_backups: int
+    total_storage_bytes: int
+    total_restore_jobs: int
+    pending_restore_jobs: int
+    unread_alerts: int
+
+
+# ---------- Audit Logs ----------
+
+class AuditLogOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    action: str
+    resource_type: str
+    resource_id: str | None
+    detail: str | None
+    ip_address: str | None
+    created_at: datetime
+    user_id: str
